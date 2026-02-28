@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEGIS SECURE — Defence Communication System</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #020c0e;
+    --bg2: #041418;
+    --panel: #061c22;
+    --border: #0a3a45;
+    --glow: #00ffe7;
+    --glow2: #00b8d4;
+    --red: #ff2d55;
+    --amber: #ffb300;
+    --green: #00e676;
+    --text: #b2fff5;
+    --dim: #3a7a80;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-head: 'Orbitron', sans-serif;
+    --font-body: 'Exo 2', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    overflow: hidden;
+  }
+
+  /* ── scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,231,.018) 2px,
+      rgba(0,255,231,.018) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── grid noise ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,231,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,231,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* ═══════════════ LAYOUT ═══════════════ */
+  #app {
+    display: grid;
+    grid-template-rows: 56px 1fr;
+    grid-template-columns: 260px 1fr 280px;
+    height: 100vh;
+    gap: 1px;
+    background: var(--border);
+  }
+
+  header {
+    grid-column: 1 / -1;
+    background: var(--bg2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--glow), transparent);
+    animation: scanH 4s linear infinite;
+  }
+
+  @keyframes scanH {
+    0%   { opacity: .2; transform: scaleX(.3) translateX(-150%); }
+    50%  { opacity: 1; }
+    100% { opacity: .2; transform: scaleX(.3) translateX(150%); }
+  }
+
+  .logo {
+    font-family: var(--font-head);
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: .2em;
+    color: var(--glow);
+    text-shadow: 0 0 20px var(--glow);
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .logo-icon {
+    width: 28px; height: 28px;
+    border: 2px solid var(--glow);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem;
+    box-shadow: 0 0 12px var(--glow);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 8px var(--glow); }
+    50%       { box-shadow: 0 0 24px var(--glow), 0 0 48px var(--glow); }
+  }
+
+  .header-status {
+    display: flex; gap: 20px; align-items: center;
+    font-family: var(--font-mono);
+    font-size: .7rem;
+  }
+
+  .status-pill {
+    padding: 3px 10px;
+    border: 1px solid var(--green);
+    border-radius: 2px;
+    color: var(--green);
+    text-shadow: 0 0 8px var(--green);
+    letter-spacing: .1em;
+    animation: blink 3s step-end infinite;
+  }
+
+  .status-pill.warn { border-color: var(--amber); color: var(--amber); text-shadow: 0 0 8px var(--amber); animation: none; }
+
+  @keyframes blink {
+    0%, 90%, 100% { opacity: 1; }
+    92%, 98% { opacity: .3; }
+  }
+
+  .enc-badge {
+    color: var(--glow2);
+    font-size: .7rem;
+    letter-spacing: .08em;
+  }
+
+  #clock {
+    font-family: var(--font-mono);
+    font-size: .8rem;
+    color: var(--dim);
+  }
+
+  /* ── Left Panel ── */
+  #left-panel {
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 12px 16px;
+    font-family: var(--font-head);
+    font-size: .6rem;
+    letter-spacing: .2em;
+    color: var(--dim);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .panel-header::before {
+    content: '▶';
+    color: var(--glow);
+    font-size: .5rem;
+  }
+
+  .search-box {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-box input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    font-family: var(--font-mono);
+    font-size: .75rem;
+    outline: none;
+    border-radius: 2px;
+    transition: border-color .2s;
+  }
+
+  .search-box input:focus { border-color: var(--glow2); }
+  .search-box input::placeholder { color: var(--dim); }
+
+  #contacts {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  #contacts::-webkit-scrollbar { width: 3px; }
+  #contacts::-webkit-scrollbar-track { background: transparent; }
+  #contacts::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .contact-item {
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(10,58,69,.4);
+    transition: background .15s;
+    position: relative;
+  }
+
+  .contact-item:hover, .contact-item.active {
+    background: rgba(0,255,231,.04);
+  }
+
+  .contact-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: var(--glow);
+    box-shadow: 0 0 8px var(--glow);
+  }
+
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-head);
+    font-size: .65rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .avatar.online::after {
+    content: '';
+    position: absolute;
+    bottom: 1px; right: 1px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    border: 1px solid var(--panel);
+  }
+
+  .avatar.offline::after {
+    content: '';
+    position: absolute;
+    bottom: 1px; right: 1px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+    border: 1px solid var(--panel);
+  }
+
+  .contact-info { flex: 1; min-width: 0; }
+
+  .contact-name {
+    font-size: .8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .contact-rank {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--dim);
+  }
+
+  .unread {
+    background: var(--glow);
+    color: var(--bg);
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    font-size: .6rem;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* ── Main Chat ── */
+  #main {
+    background: var(--bg2);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chat-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  .chat-header-info h2 {
+    font-family: var(--font-head);
+    font-size: .85rem;
+    letter-spacing: .1em;
+  }
+
+  .chat-header-info p {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--glow2);
+  }
+
+  .chat-header-actions {
+    margin-left: auto;
+    display: flex; gap: 8px;
+  }
+
+  .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    padding: 6px 10px;
+    font-size: .7rem;
+    cursor: pointer;
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    letter-spacing: .05em;
+    transition: all .15s;
+  }
+
+  .icon-btn:hover {
+    border-color: var(--glow2);
+    color: var(--glow2);
+    box-shadow: 0 0 8px rgba(0,184,212,.3);
+  }
+
+  .icon-btn.danger:hover {
+    border-color: var(--red);
+    color: var(--red);
+    box-shadow: 0 0 8px rgba(255,45,85,.3);
+  }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #messages::-webkit-scrollbar { width: 3px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .msg-wrap { display: flex; gap: 10px; max-width: 80%; }
+  .msg-wrap.own { align-self: flex-end; flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-head);
+    font-size: .6rem;
+    flex-shrink: 0;
+    align-self: flex-end;
+  }
+
+  .msg-body { display: flex; flex-direction: column; gap: 3px; }
+
+  .msg-meta {
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    color: var(--dim);
+    display: flex; gap: 8px; align-items: center;
+  }
+
+  .msg-wrap.own .msg-meta { flex-direction: row-reverse; }
+
+  .msg-bubble {
+    padding: 8px 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 2px 12px 12px 12px;
+    font-size: .82rem;
+    line-height: 1.5;
+    position: relative;
+    word-break: break-word;
+  }
+
+  .msg-wrap.own .msg-bubble {
+    background: rgba(0,255,231,.06);
+    border-color: rgba(0,255,231,.2);
+    border-radius: 12px 2px 12px 12px;
+  }
+
+  .msg-bubble::after {
+    content: '🔒';
+    font-size: .55rem;
+    position: absolute;
+    bottom: 3px; right: 6px;
+    opacity: .4;
+  }
+
+  .enc-indicator {
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    color: var(--green);
+    opacity: .7;
+  }
+
+  .msg-wrap.own .enc-indicator { text-align: right; }
+
+  .system-msg {
+    align-self: center;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--dim);
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: rgba(6,28,34,.8);
+  }
+
+  .classified {
+    background: rgba(255,45,85,.08);
+    border: 1px solid rgba(255,45,85,.3);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--red);
+    letter-spacing: .08em;
+    margin-bottom: 3px;
+    display: inline-block;
+  }
+
+  /* ── Input Area ── */
+  .input-area {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  .enc-info {
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    color: var(--dim);
+    margin-bottom: 8px;
+    display: flex; gap: 16px; align-items: center;
+  }
+
+  .enc-info span { color: var(--glow2); }
+
+  .input-row {
+    display: flex; gap: 8px; align-items: flex-end;
+  }
+
+  #msg-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: var(--font-body);
+    font-size: .85rem;
+    outline: none;
+    resize: none;
+    height: 44px;
+    border-radius: 2px;
+    transition: border-color .2s, box-shadow .2s;
+    line-height: 1.4;
+  }
+
+  #msg-input:focus {
+    border-color: var(--glow2);
+    box-shadow: 0 0 12px rgba(0,184,212,.15);
+  }
+
+  .send-btn {
+    background: linear-gradient(135deg, var(--glow2), var(--glow));
+    border: none;
+    color: var(--bg);
+    padding: 10px 20px;
+    font-family: var(--font-head);
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all .2s;
+    height: 44px;
+    white-space: nowrap;
+  }
+
+  .send-btn:hover {
+    box-shadow: 0 0 20px rgba(0,255,231,.5);
+    transform: translateY(-1px);
+  }
+
+  .attach-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    padding: 10px 12px;
+    cursor: pointer;
+    height: 44px;
+    border-radius: 2px;
+    font-size: .85rem;
+    transition: all .15s;
+  }
+
+  .attach-btn:hover { border-color: var(--glow2); color: var(--glow2); }
+
+  /* ── Right Panel ── */
+  #right-panel {
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 1px;
+  }
+
+  .info-block {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .info-title {
+    font-family: var(--font-head);
+    font-size: .6rem;
+    letter-spacing: .18em;
+    color: var(--dim);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .info-title::before { content: '■'; color: var(--glow); font-size: .4rem; }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: .7rem;
+    margin-bottom: 5px;
+    align-items: center;
+  }
+
+  .info-row .key { color: var(--dim); }
+  .info-row .val { color: var(--text); }
+  .info-row .val.green { color: var(--green); text-shadow: 0 0 6px var(--green); }
+  .info-row .val.red { color: var(--red); }
+  .info-row .val.amber { color: var(--amber); }
+
+  .threat-bar-wrap { margin-top: 8px; }
+
+  .threat-label {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .threat-bar {
+    height: 4px;
+    background: var(--bg);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+
+  .threat-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  .threat-fill.low { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .threat-fill.med { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .threat-fill.high { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+  /* Activity Log */
+  #activity-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  #activity-log::-webkit-scrollbar { width: 3px; }
+  #activity-log::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .log-entry {
+    padding: 6px 16px;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    border-bottom: 1px solid rgba(10,58,69,.3);
+    display: flex; gap: 8px;
+    animation: fadeIn .3s ease;
+  }
+
+  .log-entry .ts { color: var(--dim); flex-shrink: 0; }
+  .log-entry .evt { flex: 1; }
+  .log-entry .evt.ok { color: var(--green); }
+  .log-entry .evt.warn { color: var(--amber); }
+  .log-entry .evt.err { color: var(--red); }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* ── Login Screen ── */
+  #login-screen {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .login-box {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    padding: 40px 50px;
+    width: 380px;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,255,231,.08), 0 0 120px rgba(0,255,231,.04);
+  }
+
+  .login-box::before, .login-box::after {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--glow);
+    border-style: solid;
+  }
+
+  .login-box::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .login-box::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+  .login-title {
+    font-family: var(--font-head);
+    font-size: 1.3rem;
+    font-weight: 900;
+    color: var(--glow);
+    text-shadow: 0 0 20px var(--glow);
+    text-align: center;
+    letter-spacing: .15em;
+    margin-bottom: 4px;
+  }
+
+  .login-sub {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--dim);
+    text-align: center;
+    letter-spacing: .15em;
+    margin-bottom: 28px;
+  }
+
+  .form-group { margin-bottom: 16px; }
+
+  .form-group label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--dim);
+    letter-spacing: .1em;
+    margin-bottom: 5px;
+  }
+
+  .form-group input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: .8rem;
+    outline: none;
+    border-radius: 2px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+
+  .form-group input:focus {
+    border-color: var(--glow2);
+    box-shadow: 0 0 10px rgba(0,184,212,.2);
+  }
+
+  .login-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--glow);
+    color: var(--glow);
+    padding: 12px;
+    font-family: var(--font-head);
+    font-size: .7rem;
+    letter-spacing: .18em;
+    cursor: pointer;
+    border-radius: 2px;
+    margin-top: 8px;
+    transition: all .2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .login-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--glow);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .25s ease;
+    z-index: -1;
+  }
+
+  .login-btn:hover { color: var(--bg); box-shadow: 0 0 20px rgba(0,255,231,.3); }
+  .login-btn:hover::before { transform: scaleX(1); }
+
+  .login-error {
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--red);
+    text-align: center;
+    margin-top: 10px;
+    min-height: 16px;
+  }
+
+  .login-classify {
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    color: var(--red);
+    text-align: center;
+    letter-spacing: .15em;
+    padding: 8px 0 0;
+    opacity: .7;
+  }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(2,12,14,.85);
+    z-index: 500;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 24px 28px;
+    width: 420px;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,255,231,.08);
+  }
+
+  .modal-title {
+    font-family: var(--font-head);
+    font-size: .85rem;
+    letter-spacing: .12em;
+    color: var(--glow);
+    margin-bottom: 16px;
+  }
+
+  .modal p {
+    font-size: .82rem;
+    line-height: 1.6;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
+
+  .btn-primary {
+    background: var(--glow2);
+    border: none;
+    color: var(--bg);
+    padding: 8px 18px;
+    font-family: var(--font-head);
+    font-size: .65rem;
+    letter-spacing: .1em;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    padding: 8px 18px;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+
+  /* ── Typing indicator ── */
+  .typing {
+    display: flex; gap: 4px; align-items: center;
+    padding: 4px 0;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    color: var(--dim);
+    height: 24px;
+  }
+
+  .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--glow2);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+
+  .dot:nth-child(2) { animation-delay: .2s; }
+  .dot:nth-child(3) { animation-delay: .4s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: .3; }
+    30% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  /* ── Signal / encryption HUD ── */
+  .signal-hud {
+    display: flex; gap: 3px; align-items: flex-end; height: 14px;
+  }
+
+  .sig-bar {
+    width: 3px;
+    background: var(--green);
+    box-shadow: 0 0 4px var(--green);
+    border-radius: 1px;
+  }
+
+  /* ── Notification Toast ── */
+  #toast-container {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 9000;
+  }
+
+  .toast {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--glow);
+    padding: 10px 16px;
+    font-family: var(--font-mono);
+    font-size: .7rem;
+    min-width: 240px;
+    animation: slideIn .3s ease;
+  }
+
+  .toast.warn { border-left-color: var(--amber); }
+  .toast.err  { border-left-color: var(--red); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  /* channel selector */
+  .channel-tab {
+    padding: 8px 16px;
+    font-family: var(--font-mono);
+    font-size: .65rem;
+    letter-spacing: .08em;
+    color: var(--dim);
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background .15s;
+  }
+
+  .channel-tab:hover, .channel-tab.active {
+    background: rgba(0,255,231,.04);
+    color: var(--glow2);
+  }
+
+  .channel-tab.active { color: var(--glow); }
+
+  /* hidden */
+  .hidden { display: none !important; }
+
+  /* responsive tweaks */
+  @media (max-width: 900px) {
+    #app { grid-template-columns: 220px 1fr; }
+    #right-panel { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ LOGIN SCREEN ═══════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-title">AEGIS SECURE</div>
+    <div class="login-sub">DEFENCE COMMUNICATION SYSTEM v4.2</div>
+
+    <div class="form-group">
+      <label>OPERATOR ID</label>
+      <input type="text" id="login-id" placeholder="Enter your ID…" autocomplete="off" />
+    </div>
+    <div class="form-group">
+      <label>ACCESS CODE</label>
+      <input type="password" id="login-pass" placeholder="••••••••" autocomplete="new-password" />
+    </div>
+    <div class="form-group">
+      <label>CLEARANCE LEVEL</label>
+      <input type="text" id="login-clear" value="TOP SECRET / SCI" readonly style="color:var(--amber)" />
+    </div>
+
+    <button class="login-btn" onclick="doLogin()">AUTHENTICATE &amp; ENTER</button>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-classify">⚠ CLASSIFIED SYSTEM — AUTHORISED ACCESS ONLY</div>
+  </div>
+</div>
+
+<!-- ═══════════ MAIN APP ═══════════ -->
+<div id="app" class="hidden">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⬡</div>
+      AEGIS SECURE
+    </div>
+    <div class="header-status">
+      <div class="signal-hud">
+        <div class="sig-bar" style="height:4px"></div>
+        <div class="sig-bar" style="height:7px"></div>
+        <div class="sig-bar" style="height:10px"></div>
+        <div class="sig-bar" style="height:13px"></div>
+      </div>
+      <span class="enc-badge">AES-256-GCM + E2E</span>
+      <div class="status-pill" id="net-status">● SECURE LINK</div>
+      <div class="status-pill warn" id="class-level">TS/SCI</div>
+      <div id="clock">00:00:00 UTC</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="icon-btn" onclick="showModal('new-chan')">+ CHANNEL</button>
+      <button class="icon-btn danger" onclick="showModal('lockout')">🔒 LOCK</button>
+    </div>
+  </header>
+
+  <!-- LEFT -->
+  <div id="left-panel">
+    <div class="panel-header">SECURE CHANNELS</div>
+
+    <!-- Channel tabs -->
+    <div class="channel-tab active" onclick="switchChannel(this,'ALPHA')">
+      ALPHA-1 <span style="color:var(--green)">●</span>
+    </div>
+    <div class="channel-tab" onclick="switchChannel(this,'BRAVO')">
+      BRAVO-2 <span style="color:var(--amber)">●</span>
+    </div>
+    <div class="channel-tab" onclick="switchChannel(this,'COMMAND')">
+      CMD-HQ &nbsp; <span style="color:var(--green)">●</span>
+    </div>
+
+    <div class="panel-header" style="margin-top:4px">OPERATORS ONLINE</div>
+    <div class="search-box">
+      <input type="text" placeholder="Search operators…" oninput="filterContacts(this.value)" />
+    </div>
+    <div id="contacts"></div>
+  </div>
+
+  <!-- MAIN CHAT -->
+  <div id="main">
+    <div class="chat-header">
+      <div class="avatar online" style="background:rgba(0,255,231,.08);border-color:var(--glow2);color:var(--glow)">GEN</div>
+      <div class="chat-header-info">
+        <h2 id="chat-name">CHANNEL ALPHA-1</h2>
+        <p id="chat-sub">AES-256-GCM ENCRYPTED · 4 OPERATORS ONLINE</p>
+      </div>
+      <div class="chat-header-actions">
+        <button class="icon-btn" onclick="showModal('keyx')">🔑 KEY EXCHANGE</button>
+        <button class="icon-btn" onclick="showModal('purge')">⚑ PURGE LOG</button>
+        <button class="icon-btn danger" onclick="showModal('wipe')">☠ WIPE</button>
+      </div>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="input-area">
+      <div class="enc-info">
+        SESSION KEY: <span id="sess-key">K9X2-MRAE-7FBQ</span> &nbsp;|&nbsp;
+        ALGO: <span>AES-256-GCM</span> &nbsp;|&nbsp;
+        MSG #: <span id="msg-count">0</span>
+      </div>
+      <div id="typing-indicator" class="typing" style="height:18px; margin-bottom:4px"></div>
+      <div class="input-row">
+        <button class="attach-btn" title="Attach classified file">📎</button>
+        <textarea id="msg-input" placeholder="Type secure message…" onkeydown="handleKey(event)"></textarea>
+        <button class="send-btn" onclick="sendMessage()">TRANSMIT ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="right-panel">
+    <!-- Security Status -->
+    <div class="info-block">
+      <div class="info-title">SECURITY STATUS</div>
+      <div class="info-row"><span class="key">ENCRYPTION</span><span class="val green">AES-256-GCM</span></div>
+      <div class="info-row"><span class="key">KEY EXCHANGE</span><span class="val green">ECDH-P521</span></div>
+      <div class="info-row"><span class="key">FORWARD SECRECY</span><span class="val green">ENABLED</span></div>
+      <div class="info-row"><span class="key">CERT PINNING</span><span class="val green">VERIFIED</span></div>
+      <div class="info-row"><span class="key">TOR RELAY</span><span class="val amber">OPTIONAL</span></div>
+      <div class="info-row"><span class="key">INTEGRITY</span><span class="val green">HMAC-SHA512</span></div>
+    </div>
+
+    <!-- Threat Monitor -->
+    <div class="info-block">
+      <div class="info-title">THREAT MONITOR</div>
+      <div class="threat-bar-wrap">
+        <div class="threat-label"><span>INTRUSION</span><span id="t1-val">12%</span></div>
+        <div class="threat-bar"><div class="threat-fill low" id="t1" style="width:12%"></div></div>
+        <div class="threat-label"><span>SIGNAL JAM</span><span id="t2-val">28%</span></div>
+        <div class="threat-bar"><div class="threat-fill med" id="t2" style="width:28%"></div></div>
+        <div class="threat-label"><span>INTERCEPT</span><span id="t3-val">5%</span></div>
+        <div class="threat-bar"><div class="threat-fill low" id="t3" style="width:5%"></div></div>
+        <div class="threat-label"><span>CYBER ATTACK</span><span id="t4-val">41%</span></div>
+        <div class="threat-bar"><div class="threat-fill med" id="t4" style="width:41%"></div></div>
+      </div>
+    </div>
+
+    <!-- Network -->
+    <div class="info-block">
+      <div class="info-title">NETWORK</div>
+      <div class="info-row"><span class="key">LATENCY</span><span class="val" id="latency">42ms</span></div>
+      <div class="info-row"><span class="key">BANDWIDTH</span><span class="val">↑128 ↓256 kbps</span></div>
+      <div class="info-row"><span class="key">UPTIME</span><span class="val green">99.97%</span></div>
+      <div class="info-row"><span class="key">HOPS</span><span class="val">7 (ANON)</span></div>
+    </div>
+
+    <!-- Activity Log -->
+    <div class="panel-header">ACTIVITY LOG</div>
+    <div id="activity-log"></div>
+  </div>
+</div>
+
+<!-- ═══════════ MODALS ═══════════ -->
+<div id="modal-keyx" class="modal-overlay hidden" onclick="if(event.target===this)closeModal('keyx')">
+  <div class="modal">
+    <div class="modal-title">🔑 ECDH KEY EXCHANGE</div>
+    <p>Initiating new Elliptic Curve Diffie-Hellman key exchange on P-521 curve. All participants on this channel will be prompted to confirm.</p>
+    <p>Current session key will be rotated. This ensures <strong style="color:var(--glow2)">Perfect Forward Secrecy</strong> for all future messages.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('keyx')">CANCEL</button>
+      <button class="btn-primary" onclick="doKeyExchange()">INITIATE EXCHANGE</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-purge" class="modal-overlay hidden" onclick="if(event.target===this)closeModal('purge')">
+  <div class="modal">
+    <div class="modal-title">⚑ PURGE LOGS</div>
+    <p>This will permanently delete all message logs from this session on your device. Remote copies may still exist on other endpoints.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('purge')">CANCEL</button>
+      <button class="btn-primary" style="background:var(--amber);color:var(--bg)" onclick="purgeLog()">PURGE NOW</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-wipe" class="modal-overlay hidden" onclick="if(event.target===this)closeModal('wipe')">
+  <div class="modal">
+    <div class="modal-title" style="color:var(--red)">☠ EMERGENCY WIPE</div>
+    <p style="color:var(--red)">WARNING: This action performs a full secure erasure of all data, keys, and session information. This action is <strong>IRREVERSIBLE</strong>.</p>
+    <p>Type <strong style="color:var(--amber)">CONFIRM WIPE</strong> to proceed.</p>
+    <input type="text" id="wipe-confirm" placeholder="Type confirmation here…"
+      style="width:100%;background:var(--bg);border:1px solid var(--red);color:var(--text);padding:8px;font-family:var(--font-mono);font-size:.8rem;outline:none;" />
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('wipe')">ABORT</button>
+      <button class="btn-primary" style="background:var(--red)" onclick="emergencyWipe()">EXECUTE WIPE</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-lockout" class="modal-overlay hidden" onclick="if(event.target===this)closeModal('lockout')">
+  <div class="modal">
+    <div class="modal-title">🔒 LOCK TERMINAL</div>
+    <p>Lock this terminal and return to the authentication screen. Your session will remain active for 15 minutes.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('lockout')">CANCEL</button>
+      <button class="btn-primary" onclick="lockout()">LOCK NOW</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-new-chan" class="modal-overlay hidden" onclick="if(event.target===this)closeModal('new-chan')">
+  <div class="modal">
+    <div class="modal-title">+ NEW SECURE CHANNEL</div>
+    <div class="form-group">
+      <label style="font-family:var(--font-mono);font-size:.65rem;color:var(--dim);display:block;margin-bottom:5px">CHANNEL NAME</label>
+      <input type="text" id="new-chan-name" placeholder="e.g. DELTA-3"
+        style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px;font-family:var(--font-mono);font-size:.8rem;outline:none;border-radius:2px" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('new-chan')">CANCEL</button>
+      <button class="btn-primary" onclick="addChannel()">CREATE</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<!-- ═══════════ JAVASCRIPT ═══════════ -->
+<script>
+/* ── Data ── */
+const USERS = {
+  admin:   { pass:'admin123', name:'OPERATOR ALPHA', rank:'COL-7', color:'#00ffe7' },
+  user1:   { pass:'pass123',  name:'LT. CHEN',       rank:'LT-3',  color:'#00b8d4' },
+  secure:  { pass:'secure',   name:'SGT. REEVES',    rank:'SGT-2', color:'#00e676' }
+};
+
+const CONTACTS = [
+  { id:'GEN', name:'GEN. MORRISON', rank:'GEN-1', online:true,  color:'#00ffe7', unread:0 },
+  { id:'COL', name:'COL. HAYES',    rank:'COL-4', online:true,  color:'#00b8d4', unread:2 },
+  { id:'MAJ', name:'MAJ. SINGH',    rank:'MAJ-6', online:true,  color:'#00e676', unread:0 },
+  { id:'CPT', name:'CPT. NOVAK',    rank:'CPT-3', online:false, color:'#ffb300', unread:0 },
+  { id:'LT',  name:'LT. CHEN',      rank:'LT-3',  online:true,  color:'#ff2d55', unread:1 },
+  { id:'SGT', name:'SGT. REEVES',   rank:'SGT-2', online:false, color:'#9c27b0', unread:0 },
+];
+
+const SIMSENT = [
+  'Asset confirmed at grid 4-7-BRAVO. Awaiting extraction.',
+  'Perimeter breach detected on sector 9. Send backup units.',
+  'Fuel reserves at 40%. Request resupply at 0300 hours.',
+  'SIGINT confirms enemy movement 2km north. Intel grade ALPHA.',
+  'ROE authorised. Await further orders before proceeding.',
+  'Medical evac needed. Coordinates transmitted via secure link.',
+  'Operation NIGHTFALL on schedule. ETA 0200 local.',
+];
+
+let currentUser = null;
+let msgCount = 0;
+let currentChannel = 'ALPHA';
+let activeContact = null;
+const chatHistory = {};
+
+/* ── Login ── */
+function doLogin() {
+  const id = document.getElementById('login-id').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-error');
+
+  if (USERS[id] && USERS[id].pass === pass) {
+    currentUser = { id, ...USERS[id] };
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    initApp();
+  } else {
+    err.textContent = '✘ INVALID CREDENTIALS. ACCESS DENIED.';
+    logActivity('AUTH FAIL: Invalid credentials', 'err');
+    setTimeout(() => err.textContent = '', 3000);
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !document.getElementById('login-screen').classList.contains('hidden')) {
+    doLogin();
+  }
+});
+
+/* ── App Init ── */
+function initApp() {
+  renderContacts(CONTACTS);
+  startClock();
+  startThreatSimulation();
+  startAutoMessages();
+
+  logActivity('SESSION STARTED', 'ok');
+  logActivity(`USER: ${currentUser.name}`, 'ok');
+  logActivity('AES-256-GCM KEY LOADED', 'ok');
+  logActivity('CHANNEL ALPHA-1 JOINED', 'ok');
+
+  addSystemMsg('Secure channel established. All messages encrypted with AES-256-GCM.');
+  addSystemMsg(`Welcome, ${currentUser.name}. Clearance: TS/SCI.`);
+  toast('Secure channel ALPHA-1 active', 'ok');
+
+  // seed some messages
+  setTimeout(() => addIncoming('GEN', 'SITREP requested. Confirm unit positions.', false), 1200);
+  setTimeout(() => addIncoming('COL', 'Aerial support is on standby. Grid 5-CHARLIE confirmed.', false), 3000);
+}
+
+/* ── Contacts ── */
+function renderContacts(list) {
+  const el = document.getElementById('contacts');
+  el.innerHTML = '';
+  list.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'contact-item' + (activeContact === c.id ? ' active' : '');
+    div.setAttribute('data-id', c.id);
+    div.innerHTML = `
+      <div class="avatar ${c.online?'online':'offline'}" style="background:rgba(0,0,0,.3);border-color:${c.color};color:${c.color}">${c.id}</div>
+      <div class="contact-info">
+        <div class="contact-name">${c.name}</div>
+        <div class="contact-rank">${c.rank}</div>
+      </div>
+      ${c.unread ? `<div class="unread">${c.unread}</div>` : ''}
+    `;
+    div.onclick = () => openDM(c);
+    el.appendChild(div);
+  });
+}
+
+function filterContacts(q) {
+  const filtered = q ? CONTACTS.filter(c => c.name.toLowerCase().includes(q.toLowerCase())) : CONTACTS;
+  renderContacts(filtered);
+}
+
+function openDM(contact) {
+  activeContact = contact.id;
+  contact.unread = 0;
+  renderContacts(CONTACTS);
+  document.getElementById('chat-name').textContent = contact.name;
+  document.getElementById('chat-sub').textContent = `DIRECT SECURE LINK · ${contact.online ? 'ONLINE' : 'OFFLINE'}`;
+
+  // load DM history
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = '';
+  addSystemMsg(`Private encrypted channel opened with ${contact.name}.`);
+  if (chatHistory[contact.id]) {
+    chatHistory[contact.id].forEach(m => m());
+  }
+  logActivity(`DM: ${contact.name}`, 'ok');
+}
+
+/* ── Messages ── */
+function addIncoming(from, text, classified=false) {
+  const c = CONTACTS.find(x => x.id === from);
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap';
+  const ts = utcTime();
+  wrap.innerHTML = `
+    <div class="msg-avatar" style="border-color:${c?c.color:'#0a3a45'};color:${c?c.color:'#3a7a80'}">${from}</div>
+    <div class="msg-body">
+      <div class="msg-meta"><strong style="color:${c?c.color:'#3a7a80'}">${c?c.name:from}</strong> <span>${ts}</span></div>
+      ${classified ? '<span class="classified">⬛ CLASSIFIED</span><br>' : ''}
+      <div class="msg-bubble">${text}</div>
+      <div class="enc-indicator">✓ END-TO-END ENCRYPTED</div>
+    </div>`;
+  msgs.appendChild(wrap);
+  scrollBottom();
+}
+
+function addSystemMsg(text) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'system-msg';
+  div.textContent = '⬡ ' + text;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+function sendMessage() {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  msgCount++;
+  document.getElementById('msg-count').textContent = msgCount;
+  const ts = utcTime();
+
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap own';
+  wrap.innerHTML = `
+    <div class="msg-avatar" style="border-color:var(--glow);color:var(--glow)">YOU</div>
+    <div class="msg-body">
+      <div class="msg-meta"><span>${ts}</span> <strong style="color:var(--glow)">YOU</strong></div>
+      <div class="msg-bubble">${text}</div>
+      <div class="enc-indicator" style="text-align:right">✓ TRANSMITTED ENCRYPTED · AES-256</div>
+    </div>`;
+  msgs.appendChild(wrap);
+  input.value = '';
+  scrollBottom();
+  logActivity(`MSG SENT [${msgCount}]`, 'ok');
+
+  // Simulate reply
+  const delay = 1500 + Math.random() * 3000;
+  showTyping();
+  setTimeout(() => {
+    hideTyping();
+    const replies = [
+      'Message received. Acknowledged.',
+      'Copy that. Transmitting confirmation code.',
+      'Stand by for further instructions.',
+      'Confirmed. Proceeding as planned.',
+      SIMSENT[Math.floor(Math.random()*SIMSENT.length)]
+    ];
+    const responder = CONTACTS.filter(c => c.online)[Math.floor(Math.random()*3)];
+    addIncoming(responder.id, replies[Math.floor(Math.random()*replies.length)]);
+  }, delay);
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function showTyping() {
+  const el = document.getElementById('typing-indicator');
+  el.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div> &nbsp; <span style="font-size:.6rem">Operator typing…</span>';
+}
+
+function hideTyping() {
+  document.getElementById('typing-indicator').innerHTML = '';
+}
+
+function scrollBottom() {
+  const msgs = document.getElementById('messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+/* ── Channel switch ── */
+function switchChannel(tab, name) {
+  document.querySelectorAll('.channel-tab').forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  currentChannel = name;
+  activeContact = null;
+  document.getElementById('chat-name').textContent = `CHANNEL ${name}-1`;
+  document.getElementById('chat-sub').textContent = 'AES-256-GCM ENCRYPTED · 4 OPERATORS ONLINE';
+  document.getElementById('messages').innerHTML = '';
+  addSystemMsg(`Switched to secure channel ${name}.`);
+  renderContacts(CONTACTS);
+  logActivity(`CHANNEL: ${name}`, 'ok');
+}
+
+/* ── Security actions ── */
+function doKeyExchange() {
+  closeModal('keyx');
+  const newKey = randomKey();
+  document.getElementById('sess-key').textContent = newKey;
+  addSystemMsg(`Key exchange complete. New session key: ${newKey.substring(0,8)}…`);
+  logActivity('KEY ROTATED (ECDH)', 'ok');
+  toast('Session key rotated successfully', 'ok');
+}
+
+function purgeLog() {
+  closeModal('purge');
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('activity-log').innerHTML = '';
+  addSystemMsg('Message log purged from local device.');
+  logActivity('LOG PURGED', 'warn');
+  toast('Local logs purged', 'warn');
+}
+
+function emergencyWipe() {
+  const val = document.getElementById('wipe-confirm').value;
+  if (val !== 'CONFIRM WIPE') { toast('Type CONFIRM WIPE to proceed', 'err'); return; }
+  closeModal('wipe');
+  document.body.style.transition = 'opacity .5s';
+  document.body.style.opacity = '0';
+  setTimeout(() => {
+    document.body.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#020c0e;font-family:Share Tech Mono,monospace;color:#ff2d55;text-align:center">
+        <div>
+          <div style="font-size:3rem;margin-bottom:16px">☠</div>
+          <div style="font-size:1.2rem;letter-spacing:.2em;margin-bottom:8px">EMERGENCY WIPE EXECUTED</div>
+          <div style="color:#3a7a80;font-size:.8rem">All keys, sessions and data destroyed.</div>
+          <div style="margin-top:24px;color:#3a7a80;font-size:.7rem">Reload to restart.</div>
+        </div>
+      </div>`;
+    document.body.style.opacity = '1';
+  }, 600);
+}
+
+function lockout() {
+  closeModal('lockout');
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('login-id').value = '';
+  document.getElementById('login-pass').value = '';
+  logActivity('TERMINAL LOCKED', 'warn');
+}
+
+/* ── Modals ── */
+function showModal(id) { document.getElementById('modal-'+id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById('modal-'+id).classList.add('hidden'); }
+
+function addChannel() {
+  const name = document.getElementById('new-chan-name').value.trim().toUpperCase() || 'NEW-CH';
+  closeModal('new-chan');
+  const tabs = document.querySelector('.channel-tab').parentElement;
+  const div = document.createElement('div');
+  div.className = 'channel-tab';
+  div.textContent = name + ' ';
+  const sp = document.createElement('span');
+  sp.style.color = 'var(--green)';
+  sp.textContent = '●';
+  div.appendChild(sp);
+  div.onclick = () => switchChannel(div, name);
+  document.querySelectorAll('.channel-tab')[2].after(div);
+  toast(`Channel ${name} created`, 'ok');
+  logActivity(`CHANNEL CREATED: ${name}`, 'ok');
+}
+
+/* ── Clock ── */
+function utcTime() {
+  return new Date().toISOString().substring(11, 19) + ' UTC';
+}
+
+function startClock() {
+  const el = document.getElementById('clock');
+  setInterval(() => { el.textContent = utcTime(); }, 1000);
+}
+
+/* ── Threat Simulation ── */
+function startThreatSimulation() {
+  setInterval(() => {
+    const threats = [
+      { id:'t1', val:'t1-val', max:30,  cls:['low','med'] },
+      { id:'t2', val:'t2-val', max:60,  cls:['low','med','high'] },
+      { id:'t3', val:'t3-val', max:20,  cls:['low'] },
+      { id:'t4', val:'t4-val', max:70,  cls:['low','med','high'] },
+    ];
+    threats.forEach(t => {
+      const pct = Math.floor(Math.random() * t.max);
+      const el = document.getElementById(t.id);
+      const vl = document.getElementById(t.val);
+      if (!el) return;
+      el.style.width = pct + '%';
+      vl.textContent = pct + '%';
+      el.className = 'threat-fill ' + (pct < 25 ? 'low' : pct < 50 ? 'med' : 'high');
+    });
+
+    // latency
+    const lat = 20 + Math.floor(Math.random()*80);
+    const le = document.getElementById('latency');
+    if(le) { le.textContent = lat+'ms'; le.style.color = lat>80 ? 'var(--amber)' : 'var(--green)'; }
+  }, 3000);
+}
+
+/* ── Auto Messages ── */
+function startAutoMessages() {
+  let i = 0;
+  function next() {
+    if (document.getElementById('app').classList.contains('hidden')) { setTimeout(next, 5000); return; }
+    const from = CONTACTS.filter(c => c.online)[Math.floor(Math.random()*3)];
+    if (from && !activeContact) {
+      addIncoming(from.id, SIMSENT[i % SIMSENT.length]);
+      i++;
+    }
+    setTimeout(next, 8000 + Math.random() * 12000);
+  }
+  setTimeout(next, 10000);
+}
+
+/* ── Activity Log ── */
+function logActivity(msg, type='ok') {
+  const log = document.getElementById('activity-log');
+  if (!log) return;
+  const ts = new Date().toISOString().substring(11,19);
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="ts">${ts}</span><span class="evt ${type}">${msg}</span>`;
+  log.prepend(entry);
+  // keep max 50
+  while (log.children.length > 50) log.removeChild(log.lastChild);
+}
+
+/* ── Toast ── */
+function toast(msg, type='ok') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => { el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(),300); }, 3000);
+}
+
+/* ── Helpers ── */
+function randomKey() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let k = '';
+  for (let i=0; i<4; i++) {
+    for (let j=0; j<4; j++) k += chars[Math.floor(Math.random()*chars.length)];
+    if (i<3) k += '-';
+  }
+  return k;
+}
+</script>
+</body>
+</html>
